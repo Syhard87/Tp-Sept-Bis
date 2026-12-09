@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>ERP Sodexel – Comptabilité fournisseurs</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;background:#eef1f6;margin:0;color:#1d2433}
+header{background:#1F3864;color:#fff;padding:14px 28px;font-size:18px;font-weight:600}
+header small{display:block;font-weight:400;opacity:.8;font-size:12px}
+main{max-width:980px;margin:24px auto;display:grid;grid-template-columns:380px 1fr;gap:24px}
+.card{background:#fff;border-radius:8px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+h2{font-size:15px;margin:0 0 14px}
+label{display:block;font-size:13px;margin:10px 0 4px;color:#44506a}
+input,select{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #b8c1d1;border-radius:4px;font-size:14px}
+button{margin-top:16px;padding:9px 18px;border:0;border-radius:4px;background:#2E75B6;color:#fff;font-size:14px;cursor:pointer}
+button.sec{background:#8a94a6;margin-left:6px}
+#statut{margin-top:14px;padding:10px;border-radius:4px;font-size:13px;display:none}
+.ok{background:#e3f4e6;color:#1d6b2c;display:block!important}
+.err{background:#fde7e7;color:#a12222;display:block!important}
+.wait{background:#fff6dc;color:#7a5b00;display:block!important}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border-bottom:1px solid #e1e5ee;padding:5px;text-align:left}
+th{background:#f3f5f9}
+#compteur{font-size:12px;color:#44506a;margin-bottom:8px}
+</style></head><body>
+<header>ERP Sodexel – Comptabilité fournisseurs<small>Module Saisie des factures · environnement de démonstration (données stockées dans ce navigateur)</small></header>
+<main>
+<section class="card"><h2>Saisie d'une facture fournisseur</h2>
+<form id="formSaisie" autocomplete="off">
+<label for="numFacture">N° facture</label>
+<input id="numFacture" name="numFacture" type="text" placeholder="F-2026-0000">
+<label for="dateFacture">Date facture</label>
+<input id="dateFacture" name="dateFacture" type="text" placeholder="JJ/MM/AAAA">
+<label for="fournisseur">Fournisseur</label>
+<input id="fournisseur" name="fournisseur" type="text" placeholder="Nom du fournisseur">
+<label for="numCommande">N° commande</label>
+<input id="numCommande" name="numCommande" type="text" placeholder="PO-00000">
+<label for="montantHT">Montant HT</label>
+<input id="montantHT" name="montantHT" type="text" placeholder="1234.56">
+
+<button type="submit" id="btnEnregistrer">Enregistrer</button>
+</form>
+<div id="statut" role="status"></div>
+</section>
+<section class="card"><h2>Factures enregistrées</h2>
+<div id="compteur"></div>
+<table id="tableSaisies"><thead><tr><th>N° facture</th><th>Date facture</th><th>Fournisseur</th><th>N° commande</th><th>Montant HT</th><th>Réf.</th></tr></thead><tbody></tbody></table>
+<button class="sec" id="btnExport" type="button">Exporter CSV</button>
+<button class="sec" id="btnReset" type="button">Réinitialiser</button>
+</section>
+</main>
+<script>
+const KEY="erp_sodexel_factures", FIELDS=['numFacture', 'dateFacture', 'fournisseur', 'numCommande', 'montantHT'], UNIQUE="numFacture", PREFIX="ERP-", FAIL_AT=12;
+const st=document.getElementById("statut");
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{rows:[],n:0,failed:false}}catch(e){return {rows:[],n:0,failed:false}}}
+function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+function render(){const d=load();const tb=document.querySelector("#tableSaisies tbody");tb.innerHTML="";
+ d.rows.forEach(r=>{const tr=document.createElement("tr");FIELDS.concat(["ref"]).forEach(f=>{const td=document.createElement("td");td.textContent=r[f];tr.appendChild(td)});tb.appendChild(tr)});
+ document.getElementById("compteur").textContent=d.rows.length+" enregistrement(s)";}
+function show(cls,msg){st.className=cls;st.textContent=msg}
+document.getElementById("formSaisie").addEventListener("submit",e=>{e.preventDefault();
+ const rec={};for(const f of FIELDS){rec[f]=document.getElementById(f).value.trim();if(!rec[f]){show("err","Erreur : le champ « "+document.querySelector("label[for="+f+"]").textContent+" » est obligatoire.");return}}
+ const btn=document.getElementById("btnEnregistrer");btn.disabled=true;show("wait","Traitement en cours…");
+ setTimeout(()=>{const d=load();d.n++;btn.disabled=false;
+  if(d.n===FAIL_AT&&!d.failed){d.failed=true;save(d);show("err","Erreur 503 : service momentanément indisponible. Réessayez.");return}
+  if(d.rows.some(r=>r[UNIQUE]===rec[UNIQUE])){save(d);show("err","Erreur : « "+rec[UNIQUE]+" » est déjà enregistré.");return}
+  rec.ref=PREFIX+String(1000+d.rows.length+1);d.rows.push(rec);save(d);render();
+  document.getElementById("formSaisie").reset();show("ok","Enregistrement réussi – référence "+rec.ref);
+ },600+Math.floor(Math.random()*1200));});
+document.getElementById("btnExport").onclick=()=>{const d=load();const cols=FIELDS.concat(["ref"]);
+ const csv=[cols.join(";")].concat(d.rows.map(r=>cols.map(c=>r[c]).join(";"))).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv"}));a.download=KEY+".csv";a.click();};
+document.getElementById("btnReset").onclick=()=>{if(confirm("Effacer tous les enregistrements de démonstration ?")){localStorage.removeItem(KEY);render();show("ok","Données réinitialisées.")}};
+render();
+</script></body></html>
