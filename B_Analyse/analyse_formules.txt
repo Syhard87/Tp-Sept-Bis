@@ -1,0 +1,48 @@
+Q1 – Volume
+Lignes traitées (exécutions)	=NBVAL(journal_robot_julien!D:D)-1
+Factures distinctes	=NBVAL(UNIQUE(journal_robot_julien!D2:D1634))
+Succès	=NB.SI(journal_robot_julien!J:J;"Succès")
+Échecs	=NB.SI(journal_robot_julien!J:J;"Échec")
+
+Q2 – Semaine	Traitées	Succès	Taux de réussite
+45	=NB.SI(journal_robot_julien!M:M;A8)	=NB.SI.ENS(journal_robot_julien!M:M;A8;journal_robot_julien!J:J;"Succès")	=C8/B8
+46	=NB.SI(journal_robot_julien!M:M;A9)	=NB.SI.ENS(journal_robot_julien!M:M;A9;journal_robot_julien!J:J;"Succès")	=C9/B9
+47	=NB.SI(journal_robot_julien!M:M;A10)	=NB.SI.ENS(journal_robot_julien!M:M;A10;journal_robot_julien!J:J;"Succès")	=C10/B10
+48	=NB.SI(journal_robot_julien!M:M;A11)	=NB.SI.ENS(journal_robot_julien!M:M;A11;journal_robot_julien!J:J;"Succès")	=C11/B11
+
+Q3 – Cause d'échec	Nombre
+Élément introuvable : champ montantHT	=NB.SI(journal_robot_julien!K:K;"Élément*")
+Timeout ERP : pas de réponse après 60 s	=NB.SI(journal_robot_julien!K:K;"Timeout*")
+Refus ERP : n° de commande obligatoire	=NB.SI(journal_robot_julien!K:K;"Refus*")
+
+Q4 – Première erreur « Élément introuvable »	=MIN.SI.ENS(journal_robot_julien!A:A;journal_robot_julien!K:K;"Élément*")
+Q4 – Dernière erreur « Élément introuvable »	=MAX.SI.ENS(journal_robot_julien!A:A;journal_robot_julien!K:K;"Élément*")
+Q4 – Factures concernées	=NB.SI(journal_robot_julien!K:K;"Élément*")
+Q4 – dont saisies avec succès à un autre moment	=NB.SI.ENS(journal_robot_julien!K:K;"Élément*";journal_robot_julien!P:P;">0")
+Q4 – Version utilisée pendant l'incident	=TEXTEJOINDRE(", ";VRAI;UNIQUE(FILTRE(journal_robot_julien!B2:B1634;GAUCHE(journal_robot_julien!K2:K1634;7)="Élément")))
+Q4 – Première utilisation du patch	=MIN.SI.ENS(journal_robot_julien!A:A;journal_robot_julien!B:B;"0.9-patch-julien")
+
+Q5 – Timeouts au total	=NB.SI(journal_robot_julien!K:K;"Timeout*")
+Q5 – Timeouts le lundi entre 8 h et 9 h	=NB.SI.ENS(journal_robot_julien!K:K;"Timeout*";journal_robot_julien!N:N;"lundi";journal_robot_julien!O:O;8)
+Q5 – Part du lundi 8 h–9 h	=B26/B25
+Q5 – Factures par lundi (moyenne)	=NB.SI(journal_robot_julien!N:N;"lundi")/4
+Q5 – Factures par autre jour (moyenne)	=(NBVAL(journal_robot_julien!N:N)-1-NB.SI(journal_robot_julien!N:N;"lundi"))/16
+
+Q6 – Refus ERP avec N_Commande vide	=NB.SI.ENS(journal_robot_julien!K:K;"Refus*";journal_robot_julien!F:F;"")
+
+Q7 – Factures saisies deux fois avec succès	=NB.SI.ENS(journal_robot_julien!P:P;">1";journal_robot_julien!J:J;"Succès")/2
+Q7 – Montant HT saisi en double (€)	=SOMME.SI.ENS(journal_robot_julien!G:G;journal_robot_julien!P:P;">1";journal_robot_julien!J:J;"Succès")/2
+Q7 – Liste des factures	=TEXTEJOINDRE(", ";VRAI;UNIQUE(FILTRE(journal_robot_julien!D2:D1634;(journal_robot_julien!P2:P1634>1)*(journal_robot_julien!J2:J1634="Succès"))))
+
+Q8 – Durée moyenne d'une facture réussie (s)	=MOYENNE.SI(journal_robot_julien!J:J;"Succès";journal_robot_julien!L:L)
+Q8 – Pauses fixes par facture (s) : 5 champs × 5 s	=5*5
+Q8 – Heures perdues en pauses sur 4 semaines	=B2*B38/3600
+
+Q9 – Temps économisé (h) : succès × 6 min	=B4*6/60
+Q9 – Gain (€) : × 35 €/h	=B41*35
+Q9 – Coût du robot sur 1 mois (€)	1800
+Q9 – Gain net (€)	=B42-B43
+Q9 – ROI	=B44/B43
+Q9 – Factures perdues en semaine 3	=B20-B21
+Q9 – Gain net sans perte en semaine 3 (€)	=(B4+B46)*6/60*35-B43
+Q9 – ROI sans perte en semaine 3	=B47/B43
