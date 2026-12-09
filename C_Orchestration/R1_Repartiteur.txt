@@ -1,0 +1,78 @@
+# ===== R1_Repartiteur (Dispatcher) – version 1.0 =====
+# Lit factures.xlsx, applique R1 à R4, alimente la file d'attente sans jamais ajouter une facture déjà présente.
+# Aucune boîte de dialogue : ce robot est lancé par l'orchestrateur.
+SET Version TO $'''1.0'''
+SET Dossier TO $'''C:\\RPA\\P7_Orchestration'''
+SET FichierFactures TO $'''%Dossier%\\factures.xlsx'''
+SET FichierFile TO $'''%Dossier%\\file_attente.csv'''
+SET FichierModele TO $'''%Dossier%\\file_attente_modele.csv'''
+SET FichierStatut TO $'''%Dossier%\\statut_R1.txt'''
+SET Vide TO $''''''
+SET Zero TO $'''0'''
+# ===== 1. Lecture des factures et des fournisseurs autorisés (lecture seule) =====
+Excel.LaunchExcel.LaunchAndOpenUnderExistingProcess Path: $'''%FichierFactures%''' Visible: False ReadOnly: True Instance=> ExcelInstance
+Excel.SetActiveWorksheet.ActivateWorksheetByName Instance: ExcelInstance Name: $'''Factures'''
+Excel.ReadFromExcel.ReadAllCells Instance: ExcelInstance FirstLineIsHeader: True RangeValue=> TableFactures
+Excel.SetActiveWorksheet.ActivateWorksheetByName Instance: ExcelInstance Name: $'''Fournisseurs'''
+Excel.ReadFromExcel.ReadAllCells Instance: ExcelInstance FirstLineIsHeader: True RangeValue=> TableFournisseurs
+Excel.CloseExcel.Close Instance: ExcelInstance
+# ===== 2. Lecture de la file existante (ou du modèle vide au premier passage) =====
+IF (File.IfFile.Exists File: $'''%FichierFile%''') THEN
+    File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+ELSE
+    File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierModele%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+END
+# ===== 3. Répartition =====
+LOOP FOREACH Facture IN TableFactures
+    SET NFacture TO $'''%Facture['N_Facture']%'''
+    Text.Trim Text: NFacture TrimOption: Text.TrimOption.Both TrimmedText=> NFacture
+    IF IsNotEmpty(NFacture) THEN
+        # R4 – pas de doublon : une facture déjà présente dans la file n'est jamais ajoutée
+        SET DejaPresente TO $'''Non'''
+        LOOP FOREACH Ligne IN FileAttente
+            IF Ligne['N_Facture'] = NFacture THEN
+                SET DejaPresente TO $'''Oui'''
+                EXIT LOOP
+            END
+        END
+        IF DejaPresente = $'''Non''' THEN
+            Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Facture['Date_Facture'] CustomFormat: $'''dd/MM/yyyy''' Result=> DateFacture
+            SET Fournisseur TO $'''%Facture['Fournisseur']%'''
+            SET NCommande TO $'''%Facture['N_Commande']%'''
+            Text.Trim Text: NCommande TrimOption: Text.TrimOption.Both TrimmedText=> NCommande
+            SET MontantTxt TO $'''%Facture['Montant_HT']%'''
+            SET Statut TO $'''Nouveau'''
+            SET Motif TO $''''''
+            # R1 – fournisseur autorisé
+            SET FournisseurAutorise TO $'''Non'''
+            LOOP FOREACH Frn IN TableFournisseurs
+                IF Frn['Fournisseur_Autorise'] = Fournisseur THEN
+                    SET FournisseurAutorise TO $'''Oui'''
+                    EXIT LOOP
+                END
+            END
+            IF FournisseurAutorise = $'''Non''' THEN
+                SET Statut TO $'''Exception métier'''
+                SET Motif TO $'''R1 - fournisseur non autorisé : %Fournisseur%'''
+            END
+            # R2 – n° de commande obligatoire
+            IF IsEmpty(NCommande) THEN
+                SET Statut TO $'''Exception métier'''
+                SET Motif TO $'''R2 - n° de commande absent'''
+            END
+            # R3 – montant HT strictement positif
+            IF Facture['Montant_HT'] <= 0 THEN
+                SET Statut TO $'''Exception métier'''
+                SET Motif TO $'''R3 - montant HT nul ou négatif : %MontantTxt%'''
+            END
+            DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+            Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''yyyy-MM-dd HH:mm:ss''' Result=> MajTxt
+            SET IdItem TO $'''Q-%FileAttente.RowsCount + 1%'''
+            Variables.AddRowToDataTable.AppendRowToDataTable DataTable: FileAttente RowToAdd: [IdItem, NFacture, DateFacture, Fournisseur, NCommande, MontantTxt, Statut, Zero, Motif, Vide, MajTxt]
+        END
+    END
+END
+# ===== 4. Écriture de la file mise à jour =====
+File.WriteToCSVFile.WriteCSV VariableToWrite: FileAttente CSVFile: $'''%FichierFile%''' CsvFileEncoding: File.CSVEncoding.UTF8 IncludeColumnNames: True IfFileExists: File.IfFileExists.Overwrite ColumnsSeparator: File.CSVColumnsSeparator.Semicolon
+# ===== 5. Fin normale : l'orchestrateur lit ce fichier (version du robot) =====
+File.WriteText File: $'''%FichierStatut%''' TextToWrite: $'''%Version%''' AppendNewLine: False IfFileExists: File.IfFileExists.Overwrite Encoding: File.FileEncoding.UTF8

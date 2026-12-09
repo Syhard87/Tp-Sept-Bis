@@ -1,0 +1,89 @@
+# ===== Orchestrateur – version 1.0 =====
+# Lance R1, puis R2, puis R3. Chaque robot écrit statut_Rx.txt (sa version) en DERNIÈRE action :
+# si ce fichier est absent après l'exécution, le robot ne s'est pas terminé correctement.
+# Les 3 actions « Exécuter un flux de bureau » s'ajoutent À LA MAIN aux emplacements >>> (voir README).
+SET Dossier TO $'''C:\\RPA\\P7_Orchestration'''
+SET Journal TO $'''%Dossier%\\journal_orchestrateur.csv'''
+IF (File.IfFile.DoesNotExist File: $'''%Journal%''') THEN
+    File.WriteText File: $'''%Journal%''' TextToWrite: $'''Horodatage;Robot;Version;Resultat;Detail''' AppendNewLine: True IfFileExists: File.IfFileExists.Overwrite Encoding: File.FileEncoding.UTF8
+END
+SET Continuer TO $'''Oui'''
+# ===================== ROBOT 1 – Répartiteur =====================
+SET Robot TO $'''R1_Repartiteur'''
+SET FichierStatut TO $'''%Dossier%\\statut_R1.txt'''
+IF (File.IfFile.Exists File: $'''%FichierStatut%''') THEN
+    File.Delete Files: $'''%FichierStatut%'''
+END
+# >>> ICI : action « Exécuter un flux de bureau » → R1_Repartiteur (En cas d'erreur : Continuer l'exécution du flux)
+IF (File.IfFile.Exists File: $'''%FichierStatut%''') THEN
+    File.ReadTextFromFile.ReadText File: $'''%FichierStatut%''' Encoding: File.TextFileEncoding.UTF8 Content=> VersionRobot
+    Text.Trim Text: VersionRobot TrimOption: Text.TrimOption.Both TrimmedText=> VersionRobot
+    SET Resultat TO $'''OK'''
+    SET Detail TO $'''Terminé'''
+ELSE
+    SET VersionRobot TO $'''?'''
+    SET Resultat TO $'''Échec'''
+    SET Detail TO $'''Le robot ne s’est pas terminé (statut_R1.txt absent)'''
+    SET Continuer TO $'''Non'''
+END
+DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''dd/MM/yyyy HH:mm:ss''' Result=> Horodatage
+File.WriteText File: $'''%Journal%''' TextToWrite: $'''%Horodatage%;%Robot%;%VersionRobot%;%Resultat%;%Detail%''' AppendNewLine: True IfFileExists: File.IfFileExists.Append Encoding: File.FileEncoding.UTF8
+IF Continuer = $'''Non''' THEN
+    Display.ShowMessageDialog.ShowMessage Title: $'''Orchestrateur – ALERTE''' Message: $'''%Robot% a échoué : %Detail%
+R2 et R3 ne sont pas lancés. Voir journal_orchestrateur.csv.''' Icon: Display.Icon.ErrorIcon Buttons: Display.Buttons.OK DefaultButton: Display.DefaultButton.Button1 IsTopMost: True ButtonPressed=> Bouton
+END
+# ===================== ROBOT 2 – Exécutant =====================
+IF Continuer = $'''Oui''' THEN
+    SET Robot TO $'''R2_Executant'''
+    SET FichierStatut TO $'''%Dossier%\\statut_R2.txt'''
+    IF (File.IfFile.Exists File: $'''%FichierStatut%''') THEN
+        File.Delete Files: $'''%FichierStatut%'''
+    END
+    # >>> ICI : action « Exécuter un flux de bureau » → R2_Executant (En cas d'erreur : Continuer l'exécution du flux)
+    IF (File.IfFile.Exists File: $'''%FichierStatut%''') THEN
+        File.ReadTextFromFile.ReadText File: $'''%FichierStatut%''' Encoding: File.TextFileEncoding.UTF8 Content=> VersionRobot
+        Text.Trim Text: VersionRobot TrimOption: Text.TrimOption.Both TrimmedText=> VersionRobot
+        SET Resultat TO $'''OK'''
+        SET Detail TO $'''Terminé'''
+    ELSE
+        SET VersionRobot TO $'''?'''
+        SET Resultat TO $'''Échec'''
+        SET Detail TO $'''Le robot ne s’est pas terminé (statut_R2.txt absent)'''
+        SET Continuer TO $'''Non'''
+    END
+    DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+    Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''dd/MM/yyyy HH:mm:ss''' Result=> Horodatage
+    File.WriteText File: $'''%Journal%''' TextToWrite: $'''%Horodatage%;%Robot%;%VersionRobot%;%Resultat%;%Detail%''' AppendNewLine: True IfFileExists: File.IfFileExists.Append Encoding: File.FileEncoding.UTF8
+    IF Continuer = $'''Non''' THEN
+        Display.ShowMessageDialog.ShowMessage Title: $'''Orchestrateur – ALERTE''' Message: $'''%Robot% a échoué : %Detail%
+R3 n’est pas lancé. Voir journal_orchestrateur.csv.''' Icon: Display.Icon.ErrorIcon Buttons: Display.Buttons.OK DefaultButton: Display.DefaultButton.Button1 IsTopMost: True ButtonPressed=> Bouton
+    END
+END
+# ===================== ROBOT 3 – Rapporteur =====================
+IF Continuer = $'''Oui''' THEN
+    SET Robot TO $'''R3_Rapporteur'''
+    SET FichierStatut TO $'''%Dossier%\\statut_R3.txt'''
+    IF (File.IfFile.Exists File: $'''%FichierStatut%''') THEN
+        File.Delete Files: $'''%FichierStatut%'''
+    END
+    # >>> ICI : action « Exécuter un flux de bureau » → R3_Rapporteur (En cas d'erreur : Continuer l'exécution du flux)
+    IF (File.IfFile.Exists File: $'''%FichierStatut%''') THEN
+        File.ReadTextFromFile.ReadText File: $'''%FichierStatut%''' Encoding: File.TextFileEncoding.UTF8 Content=> VersionRobot
+        Text.Trim Text: VersionRobot TrimOption: Text.TrimOption.Both TrimmedText=> VersionRobot
+        SET Resultat TO $'''OK'''
+        SET Detail TO $'''Terminé'''
+    ELSE
+        SET VersionRobot TO $'''?'''
+        SET Resultat TO $'''Échec'''
+        SET Detail TO $'''Le robot ne s’est pas terminé (statut_R3.txt absent)'''
+        SET Continuer TO $'''Non'''
+    END
+    DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+    Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''dd/MM/yyyy HH:mm:ss''' Result=> Horodatage
+    File.WriteText File: $'''%Journal%''' TextToWrite: $'''%Horodatage%;%Robot%;%VersionRobot%;%Resultat%;%Detail%''' AppendNewLine: True IfFileExists: File.IfFileExists.Append Encoding: File.FileEncoding.UTF8
+    IF Continuer = $'''Non''' THEN
+        Display.ShowMessageDialog.ShowMessage Title: $'''Orchestrateur – ALERTE''' Message: $'''%Robot% a échoué : %Detail%
+Voir journal_orchestrateur.csv.''' Icon: Display.Icon.ErrorIcon Buttons: Display.Buttons.OK DefaultButton: Display.DefaultButton.Button1 IsTopMost: True ButtonPressed=> Bouton
+    END
+END

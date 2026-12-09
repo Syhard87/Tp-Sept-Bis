@@ -1,0 +1,96 @@
+# ===== R3_Rapporteur (Reporter) – version 1.0 =====
+# Lit la file d'attente et produit rapport.xlsx : lignes par statut, taux de réussite, factures à traiter par un humain.
+SET Version TO $'''1.0'''
+SET Dossier TO $'''C:\\RPA\\P7_Orchestration'''
+SET FichierFile TO $'''%Dossier%\\file_attente.csv'''
+SET FichierRapport TO $'''%Dossier%\\rapport.xlsx'''
+SET FichierStatut TO $'''%Dossier%\\statut_R3.txt'''
+File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+# ===== 1. Comptage par statut =====
+SET NbNouveau TO 0
+SET NbEnCours TO 0
+SET NbSucces TO 0
+SET NbExcMetier TO 0
+SET NbExcSysteme TO 0
+SET NbAbandon TO 0
+LOOP FOREACH Ligne IN FileAttente
+    IF Ligne['Statut'] = $'''Nouveau''' THEN
+        SET NbNouveau TO NbNouveau + 1
+    END
+    IF Ligne['Statut'] = $'''En cours''' THEN
+        SET NbEnCours TO NbEnCours + 1
+    END
+    IF Ligne['Statut'] = $'''Succès''' THEN
+        SET NbSucces TO NbSucces + 1
+    END
+    IF Ligne['Statut'] = $'''Exception métier''' THEN
+        SET NbExcMetier TO NbExcMetier + 1
+    END
+    IF Ligne['Statut'] = $'''Exception système''' THEN
+        SET NbExcSysteme TO NbExcSysteme + 1
+    END
+    IF Ligne['Statut'] = $'''Abandon''' THEN
+        SET NbAbandon TO NbAbandon + 1
+    END
+END
+SET NbTotal TO FileAttente.RowsCount
+# Taux de réussite = Succès / factures saisissables (total – exceptions métier)
+SET NbSaisissables TO NbTotal - NbExcMetier
+SET Taux TO 0
+IF NbSaisissables > 0 THEN
+    SET Taux TO NbSucces / NbSaisissables
+END
+DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''dd/MM/yyyy HH:mm:ss''' Result=> MajTxt
+# ===== 2. Écriture de rapport.xlsx (on repart d'un classeur vide) =====
+IF (File.IfFile.Exists File: $'''%FichierRapport%''') THEN
+    File.Delete Files: $'''%FichierRapport%'''
+END
+Excel.LaunchExcel.LaunchUnderExistingProcess Visible: False Instance=> ExcelRapport
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Rapport de la file d’attente – factures Sodexel''' Column: 1 Row: 1
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Produit le %MajTxt% par R3_Rapporteur v%Version%''' Column: 1 Row: 2
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Statut''' Column: 1 Row: 4
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Nombre de lignes''' Column: 2 Row: 4
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Nouveau''' Column: 1 Row: 5
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbNouveau Column: 2 Row: 5
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''En cours''' Column: 1 Row: 6
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbEnCours Column: 2 Row: 6
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Succès''' Column: 1 Row: 7
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbSucces Column: 2 Row: 7
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Exception métier''' Column: 1 Row: 8
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbExcMetier Column: 2 Row: 8
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Exception système''' Column: 1 Row: 9
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbExcSysteme Column: 2 Row: 9
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Abandon''' Column: 1 Row: 10
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbAbandon Column: 2 Row: 10
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Total''' Column: 1 Row: 11
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: NbTotal Column: 2 Row: 11
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Taux de réussite (Succès / (Total – Exception métier))''' Column: 1 Row: 13
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: Taux Column: 2 Row: 13
+# ===== 3. Factures à traiter par un humain =====
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Factures à traiter par un humain''' Column: 1 Row: 15
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''N_Facture''' Column: 1 Row: 16
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Fournisseur''' Column: 2 Row: 16
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Statut''' Column: 3 Row: 16
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Tentatives''' Column: 4 Row: 16
+Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: $'''Motif''' Column: 5 Row: 16
+SET LigneRapport TO 17
+LOOP FOREACH Ligne IN FileAttente
+    SET AHumain TO $'''Non'''
+    IF Ligne['Statut'] = $'''Exception métier''' THEN
+        SET AHumain TO $'''Oui'''
+    END
+    IF Ligne['Statut'] = $'''Abandon''' THEN
+        SET AHumain TO $'''Oui'''
+    END
+    IF AHumain = $'''Oui''' THEN
+        Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: Ligne['N_Facture'] Column: 1 Row: LigneRapport
+        Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: Ligne['Fournisseur'] Column: 2 Row: LigneRapport
+        Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: Ligne['Statut'] Column: 3 Row: LigneRapport
+        Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: Ligne['Tentatives'] Column: 4 Row: LigneRapport
+        Excel.WriteToExcel.WriteCell Instance: ExcelRapport Value: Ligne['Motif'] Column: 5 Row: LigneRapport
+        SET LigneRapport TO LigneRapport + 1
+    END
+END
+Excel.CloseExcel.CloseAndSaveAs Instance: ExcelRapport DocumentFormat: Excel.ExcelFormat.FromExtension DocumentPath: $'''%FichierRapport%'''
+File.WriteText File: $'''%FichierStatut%''' TextToWrite: $'''%Version%''' AppendNewLine: False IfFileExists: File.IfFileExists.Overwrite Encoding: File.FileEncoding.UTF8

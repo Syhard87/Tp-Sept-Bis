@@ -1,0 +1,112 @@
+# ===== R2_Executant (Performer) – version 1.0 =====
+# Traite une par une les factures « Nouveau » et « Exception système » (moins de 3 tentatives).
+# La file est réécrite après chaque changement de statut : si le robot s'arrête, rien n'est perdu.
+# Aucun identifiant, aucun mot de passe, aucune donnée bancaire dans ce flux ni dans les fichiers écrits.
+SET Version TO $'''1.0'''
+SET Dossier TO $'''C:\\RPA\\P7_Orchestration'''
+SET FichierFile TO $'''%Dossier%\\file_attente.csv'''
+SET FichierStatut TO $'''%Dossier%\\statut_R2.txt'''
+SET UrlERP TO $'''file:///C:/RPA/P7_Orchestration/formulaire_erp.html'''
+# ===== Sélecteurs de l'ERP (identifiants HTML) : c'est ICI qu'on corrige si l'ERP change =====
+SET SelNumFacture TO $'''numFacture'''
+SET SelDate TO $'''dateFacture'''
+SET SelFournisseur TO $'''fournisseur'''
+SET SelCommande TO $'''numCommande'''
+SET SelMontant TO $'''montantHT'''
+SET SelBouton TO $'''btnEnregistrer'''
+SET SelStatut TO $'''statut'''
+# Attente de la confirmation : contrôle toutes les 0,5 s, 15 s au maximum (pas de pause fixe)
+SET NbControlesMax TO 30
+# ===== 1. Lecture de la file et ouverture de l'ERP =====
+File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+WebAutomation.LaunchEdge.LaunchEdge Url: $'''%UrlERP%''' WindowState: WebAutomation.BrowserWindowState.Normal ClearCache: False ClearCookies: False WaitForPageToLoadTimeout: 60 Timeout: 60 BrowserInstance=> Navigateur
+# ===== 1b. Reprise après arrêt brutal : une ligne restée « En cours » repasse en « Exception système » =====
+# Si elle avait été enregistrée juste avant l'arrêt, l'ERP répondra « déjà enregistré » : elle ne sera pas saisie deux fois.
+LOOP j FROM 0 TO FileAttente.RowsCount - 1 STEP 1
+    IF FileAttente[j]['Statut'] = $'''En cours''' THEN
+        Text.ToNumber Text: $'''%FileAttente[j]['Tentatives']%''' Number=> TentativesJ
+        SET TentativesJ TO TentativesJ + 1
+        Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Statut''' RowIndex: j Value: $'''Exception système'''
+        Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Tentatives''' RowIndex: j Value: $'''%TentativesJ%'''
+        Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Motif''' RowIndex: j Value: $'''Passage précédent interrompu'''
+    END
+END
+# ===== 2. Traitement des lignes à traiter =====
+LOOP i FROM 0 TO FileAttente.RowsCount - 1 STEP 1
+    SET Statut TO $'''%FileAttente[i]['Statut']%'''
+    Text.ToNumber Text: $'''%FileAttente[i]['Tentatives']%''' Number=> Tentatives
+    SET ATraiter TO $'''Non'''
+    IF Statut = $'''Nouveau''' THEN
+        SET ATraiter TO $'''Oui'''
+    END
+    IF Statut = $'''Exception système''' THEN
+        IF Tentatives < 3 THEN
+            SET ATraiter TO $'''Oui'''
+        END
+    END
+    IF ATraiter = $'''Oui''' THEN
+        SET NFacture TO $'''%FileAttente[i]['N_Facture']%'''
+        SET DateFacture TO $'''%FileAttente[i]['Date_Facture']%'''
+        SET Fournisseur TO $'''%FileAttente[i]['Fournisseur']%'''
+        SET NCommande TO $'''%FileAttente[i]['N_Commande']%'''
+        SET Montant TO $'''%FileAttente[i]['Montant_HT']%'''
+        # 2a. Statut « En cours », enregistré tout de suite
+        DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+        Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''yyyy-MM-dd HH:mm:ss''' Result=> MajTxt
+        Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Statut''' RowIndex: i Value: $'''En cours'''
+        Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Derniere_MAJ''' RowIndex: i Value: $'''%MajTxt%'''
+        File.WriteToCSVFile.WriteCSV VariableToWrite: FileAttente CSVFile: $'''%FichierFile%''' CsvFileEncoding: File.CSVEncoding.UTF8 IncludeColumnNames: True IfFileExists: File.IfFileExists.Overwrite ColumnsSeparator: File.CSVColumnsSeparator.Semicolon
+        # 2b. Saisie dans l'ERP (remplit les 5 champs puis clique sur Enregistrer)
+        WebAutomation.ExecuteJavascript BrowserInstance: Navigateur Javascript: $'''function ExecuteScript() { var champs = [["%SelNumFacture%", "%NFacture%"], ["%SelDate%", "%DateFacture%"], ["%SelFournisseur%", "%Fournisseur%"], ["%SelCommande%", "%NCommande%"], ["%SelMontant%", "%Montant%"]]; for (var k = 0; k < champs.length; k++) { var e = document.getElementById(champs[k][0]); if (e === null) { return "champ " + champs[k][0]; } e.value = champs[k][1]; } var b = document.getElementById("%SelBouton%"); if (b === null) { return "bouton %SelBouton%"; } b.click(); return "ENVOYE"; }''' Result=> RetourSaisie
+        SET Resultat TO $'''wait'''
+        SET MessageERP TO $''''''
+        SET RefERP TO $''''''
+        IF RetourSaisie <> $'''ENVOYE''' THEN
+            SET Resultat TO $'''err'''
+            SET MessageERP TO $'''Élément introuvable : %RetourSaisie%'''
+        ELSE
+            # 2c. Attente de l'élément de confirmation de l'ERP
+            LOOP Controle FROM 1 TO NbControlesMax STEP 1
+                WebAutomation.ExecuteJavascript BrowserInstance: Navigateur Javascript: $'''function ExecuteScript() { var s = document.getElementById("%SelStatut%"); if (s === null) { return "err"; } var c = s.className; if (c === "err" && s.textContent.indexOf("déjà enregistré") >= 0) { return "doublon"; } if (c === "ok" || c === "err") { return c; } return "wait"; }''' Result=> Resultat
+                IF Resultat <> $'''wait''' THEN
+                    EXIT LOOP
+                END
+                WAIT 0.5
+            END
+            WebAutomation.ExecuteJavascript BrowserInstance: Navigateur Javascript: $'''function ExecuteScript() { var s = document.getElementById("%SelStatut%"); if (s === null) { return "Zone de confirmation introuvable"; } return s.textContent.trim(); }''' Result=> MessageERP
+        END
+        # 2d. Nouveau statut
+        IF Resultat = $'''ok''' THEN
+            WebAutomation.ExecuteJavascript BrowserInstance: Navigateur Javascript: $'''function ExecuteScript() { var t = document.getElementById("%SelStatut%").textContent.trim(); return t.substring(t.lastIndexOf(" ") + 1); }''' Result=> RefERP
+            Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Statut''' RowIndex: i Value: $'''Succès'''
+            Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Ref_ERP''' RowIndex: i Value: $'''%RefERP%'''
+            Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Motif''' RowIndex: i Value: $''''''
+        ELSE
+            IF Resultat = $'''doublon''' THEN
+                # Facture déjà dans l'ERP (saisie lors d'un passage interrompu) : on ne la ressaisit pas
+                Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Statut''' RowIndex: i Value: $'''Succès'''
+                Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Motif''' RowIndex: i Value: $'''Déjà présente dans l’ERP : non ressaisie'''
+            ELSE
+                IF Resultat = $'''wait''' THEN
+                    SET MessageERP TO $'''Timeout ERP : pas de confirmation après 15 s'''
+                END
+                SET Tentatives TO Tentatives + 1
+                IF Tentatives >= 3 THEN
+                    Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Statut''' RowIndex: i Value: $'''Abandon'''
+                ELSE
+                    Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Statut''' RowIndex: i Value: $'''Exception système'''
+                END
+                Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Tentatives''' RowIndex: i Value: $'''%Tentatives%'''
+                Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Motif''' RowIndex: i Value: $'''%MessageERP%'''
+            END
+        END
+        # 2e. Enregistrement de la file après chaque facture
+        DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> Maintenant
+        Text.ConvertDateTimeToText.FromCustomDateTime DateTime: Maintenant CustomFormat: $'''yyyy-MM-dd HH:mm:ss''' Result=> MajTxt
+        Variables.ModifyDataTableItem DataTable: FileAttente ColumnNameOrIndex: $'''Derniere_MAJ''' RowIndex: i Value: $'''%MajTxt%'''
+        File.WriteToCSVFile.WriteCSV VariableToWrite: FileAttente CSVFile: $'''%FichierFile%''' CsvFileEncoding: File.CSVEncoding.UTF8 IncludeColumnNames: True IfFileExists: File.IfFileExists.Overwrite ColumnsSeparator: File.CSVColumnsSeparator.Semicolon
+    END
+END
+# ===== 3. Fin normale =====
+WebAutomation.CloseWebBrowser BrowserInstance: Navigateur
+File.WriteText File: $'''%FichierStatut%''' TextToWrite: $'''%Version%''' AppendNewLine: False IfFileExists: File.IfFileExists.Overwrite Encoding: File.FileEncoding.UTF8
