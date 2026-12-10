@@ -1,3 +1,4 @@
+%%{init: {"theme": "default"}}%%
 flowchart TB
     O["<b>Orchestrateur</b><br/>lance R1 → R2 → R3<br/>vérifie statut_Rx.txt après chaque robot<br/>si échec : n'exécute pas la suite + alerte"]
     JO[/"journal_orchestrateur.csv<br/>Horodatage · Robot · Version · Resultat"/]
@@ -33,14 +34,14 @@ flowchart TB
 
     RAP ~~~ CYCLE
 
-    classDef orch fill:#e1d5e7,stroke:#9673a6
-    classDef robot fill:#dae8fc,stroke:#6c8ebf
-    classDef fichier fill:#fff2cc,stroke:#d6b656
-    classDef file fill:#d5e8d4,stroke:#82b366
-    classDef ok fill:#d9f2de,stroke:#2e7d32
-    classDef metier fill:#eeeeee,stroke:#666666
-    classDef sys fill:#ffe6cc,stroke:#d79b00
-    classDef ko fill:#fde2e2,stroke:#c62828
+    classDef orch fill:#e1d5e7,stroke:#9673a6,color:#1d2433
+    classDef robot fill:#dae8fc,stroke:#6c8ebf,color:#1d2433
+    classDef fichier fill:#fff2cc,stroke:#d6b656,color:#1d2433
+    classDef file fill:#d5e8d4,stroke:#82b366,color:#1d2433
+    classDef ok fill:#d9f2de,stroke:#2e7d32,color:#1d2433
+    classDef metier fill:#eeeeee,stroke:#666666,color:#1d2433
+    classDef sys fill:#ffe6cc,stroke:#d79b00,color:#1d2433
+    classDef ko fill:#fde2e2,stroke:#c62828,color:#1d2433
     class O orch
     class R1,R2,R3,N robot
     class JO,FX,RAP fichier
