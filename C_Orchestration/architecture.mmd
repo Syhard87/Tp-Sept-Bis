@@ -1,0 +1,51 @@
+flowchart TB
+    O["<b>Orchestrateur</b><br/>lance R1 → R2 → R3<br/>vérifie statut_Rx.txt après chaque robot<br/>si échec : n'exécute pas la suite + alerte"]
+    JO[/"journal_orchestrateur.csv<br/>Horodatage · Robot · Version · Resultat"/]
+    FX[/"factures.xlsx<br/>Factures + Fournisseurs"/]
+    R1["<b>Robot 1 – Répartiteur</b><br/>règles R1 à R4<br/>n'ajoute jamais une facture déjà présente"]
+    R2["<b>Robot 2 – Exécutant</b><br/>saisie une par une<br/>attente de la confirmation, pas de pause fixe<br/>3 tentatives max"]
+    R3["<b>Robot 3 – Rapporteur</b><br/>lignes par statut · taux<br/>factures pour un humain"]
+    Q[("<b>File d'attente – file_attente.csv</b><br/>1 ligne / facture · Statut · Tentatives · Derniere_MAJ<br/>aucun IBAN, aucun identifiant")]
+    ERP["ERP<br/>formulaire_erp.html"]
+    RAP[/"rapport.xlsx"/]
+
+    O -->|écrit| JO
+    O -.->|1. lance| R1
+    O -.->|2. lance| R2
+    O -.->|3. lance| R3
+    FX -->|lit| R1
+    R1 <-->|lit puis ajoute| Q
+    R2 <-->|lit puis met à jour après chaque facture| Q
+    R2 <-->|saisit / lit la confirmation| ERP
+    Q -->|lit| R3
+    R3 -->|écrit| RAP
+
+    subgraph CYCLE["Cycle des statuts (chaque changement met à jour Derniere_MAJ)"]
+        direction LR
+        D(("début")) -->|"R1 : règles OK"| N["Nouveau"]
+        D -->|"R1 : règle R1–R4 KO + motif"| EM["Exception métier<br/>jamais saisie"]
+        N -->|"R2 prend la facture"| EC["En cours"]
+        EC -->|"l'ERP confirme"| SU["Succès<br/>+ Ref_ERP"]
+        EC -->|"erreur / timeout<br/>Tentatives + 1"| ES["Exception système"]
+        ES -.->|"passage suivant<br/>si Tentatives < 3"| EC
+        ES -->|"3e échec"| AB["Abandon<br/>à traiter par un humain"]
+    end
+
+    RAP ~~~ CYCLE
+
+    classDef orch fill:#e1d5e7,stroke:#9673a6
+    classDef robot fill:#dae8fc,stroke:#6c8ebf
+    classDef fichier fill:#fff2cc,stroke:#d6b656
+    classDef file fill:#d5e8d4,stroke:#82b366
+    classDef ok fill:#d9f2de,stroke:#2e7d32
+    classDef metier fill:#eeeeee,stroke:#666666
+    classDef sys fill:#ffe6cc,stroke:#d79b00
+    classDef ko fill:#fde2e2,stroke:#c62828
+    class O orch
+    class R1,R2,R3,N robot
+    class JO,FX,RAP fichier
+    class Q file
+    class SU ok
+    class EM,ERP metier
+    class ES,EC sys
+    class AB ko
