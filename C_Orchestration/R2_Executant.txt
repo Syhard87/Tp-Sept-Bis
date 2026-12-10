@@ -18,7 +18,7 @@ SET SelStatut TO $'''statut'''
 # Attente de la confirmation : contrôle toutes les 0,5 s, 15 s au maximum (pas de pause fixe)
 SET NbControlesMax TO 30
 # ===== 1. Lecture de la file et ouverture de l'ERP =====
-File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
 WebAutomation.LaunchEdge.LaunchEdge Url: $'''%UrlERP%''' WindowState: WebAutomation.BrowserWindowState.Normal ClearCache: False ClearCookies: False WaitForPageToLoadTimeout: 60 Timeout: 60 BrowserInstance=> Navigateur
 # ===== 1b. Reprise après arrêt brutal : une ligne restée « En cours » repasse en « Exception système » =====
 # Si elle avait été enregistrée juste avant l'arrêt, l'ERP répondra « déjà enregistré » : elle ne sera pas saisie deux fois.

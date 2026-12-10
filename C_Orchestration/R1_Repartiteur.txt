@@ -18,9 +18,9 @@ Excel.ReadFromExcel.ReadAllCells Instance: ExcelInstance FirstLineIsHeader: True
 Excel.CloseExcel.Close Instance: ExcelInstance
 # ===== 2. Lecture de la file existante (ou du modèle vide au premier passage) =====
 IF (File.IfFile.Exists File: $'''%FichierFile%''') THEN
-    File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+    File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
 ELSE
-    File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierModele%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+    File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierModele%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
 END
 # ===== 3. Répartition =====
 LOOP FOREACH Facture IN TableFactures

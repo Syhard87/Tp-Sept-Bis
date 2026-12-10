@@ -5,7 +5,7 @@ SET Dossier TO $'''C:\\RPA\\P7_Orchestration'''
 SET FichierFile TO $'''%Dossier%\\file_attente.csv'''
 SET FichierRapport TO $'''%Dossier%\\rapport.xlsx'''
 SET FichierStatut TO $'''%Dossier%\\statut_R3.txt'''
-File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True StartingLineNumber: 1 ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
+File.ReadFromCSVFile.ReadCSV CSVFile: $'''%FichierFile%''' Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True ColumnsSeparator: File.CSVColumnsSeparator.Semicolon CSVTable=> FileAttente
 # ===== 1. Comptage par statut =====
 SET NbNouveau TO 0
 SET NbEnCours TO 0
