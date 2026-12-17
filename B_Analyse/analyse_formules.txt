@@ -17,7 +17,7 @@ Refus ERP : n° de commande obligatoire	=NB.SI(journal_robot_julien!K:K;"Refus*"
 
 Q4 – Première erreur « Élément introuvable »	=MIN.SI.ENS(journal_robot_julien!A:A;journal_robot_julien!K:K;"Élément*")
 Q4 – Dernière erreur « Élément introuvable »	=MAX.SI.ENS(journal_robot_julien!A:A;journal_robot_julien!K:K;"Élément*")
-Q4 – Factures concernées	=NB.SI(journal_robot_julien!K:K;"Élément*")
+Q4 – Factures concernées (distinctes)	=NBVAL(UNIQUE(FILTRE(journal_robot_julien!D2:D1634;GAUCHE(journal_robot_julien!K2:K1634;7)="Élément")))
 Q4 – dont saisies avec succès à un autre moment	=NB.SI.ENS(journal_robot_julien!K:K;"Élément*";journal_robot_julien!P:P;">0")
 Q4 – Version utilisée pendant l'incident	=TEXTEJOINDRE(", ";VRAI;UNIQUE(FILTRE(journal_robot_julien!B2:B1634;GAUCHE(journal_robot_julien!K2:K1634;7)="Élément")))
 Q4 – Première utilisation du patch	=MIN.SI.ENS(journal_robot_julien!A:A;journal_robot_julien!B:B;"0.9-patch-julien")

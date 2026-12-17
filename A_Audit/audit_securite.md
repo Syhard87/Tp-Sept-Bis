@@ -15,7 +15,7 @@ Gravité : 1 = faible, 2 = moyenne, 3 = grave.
 | 8 | Journal sur le bureau, « nettoyé de temps en temps » | Fiche | Preuves effacées ou modifiées ; pas de durée de conservation ; fichier lisible par tous | 2 | Journal centralisé, en écriture seule pour le robot, durée de conservation définie |
 | 9 | Aucun contrôle des factures avant saisie | Fiche ; **colonne `Message_Erreur`** : 48 « Refus ERP : n° de commande obligatoire » | Factures invalides ou de fournisseurs non autorisés envoyées à l'ERP ; risque de fraude | 2 | Appliquer les règles R1 à R4 avant toute saisie |
 | 10 | Factures saisies deux fois | **Colonnes `N_Facture` + `Resultat`** : 8 factures en « Succès » deux fois (43 432,78 € HT) | Double paiement fournisseur | 3 | File d'attente avec statut ; une facture n'est jamais ajoutée deux fois |
-| 11 | Échecs jamais repris | Fiche ; **colonne `Message_Erreur`** : 220 « Élément introuvable » du 18 au 20/11, jamais ressaisies | Factures perdues, retards de paiement, pénalités | 2 | Statut « Exception système » et reprise automatique (3 tentatives max) |
+| 11 | Échecs jamais repris | Fiche ; **colonne `Message_Erreur`** : 220 « Élément introuvable » du 18 au 20/11 (219 factures), dont 217 jamais ressaisies | Factures perdues, retards de paiement, pénalités | 2 | Statut « Exception système » et reprise automatique (3 tentatives max) |
 | 12 | Robot sur le poste personnel, allumé la nuit | Fiche | Accès physique non contrôlé ; point unique de défaillance | 1 | Machine ou VM dédiée, session verrouillée, exécution sans surveillance |
 
 ## Les 3 failles à corriger en premier
